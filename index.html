@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujo · Simulador de Presupuesto</title>
+<style>
+  /* =====================================================================
+     TEMA 1: VARIABLES EN :root
+     ¿De qué trata? Las variables CSS (--nombre) guardan valores
+     reutilizables (colores, radios, espacios). Se declaran en :root y se
+     usan con var(--nombre). Cambiar un valor aquí cambia toda la página;
+     por ejemplo, cambiar --neon-ingreso cambia todos los verdes.
+     ===================================================================== */
+  :root {
+    --bg-1: #0b1020;
+    --bg-2: #1a1040;
+    --vidrio: rgba(255, 255, 255, .06);
+    --vidrio-borde: rgba(255, 255, 255, .12);
+    --texto: #eef0ff;
+    --texto-suave: #9aa0c3;
+    --neon-ingreso: #34f5a4;
+    --neon-gasto: #ff5c8a;
+    --acento: #8b7bff;
+    --radio: 22px;
+    --espacio: 18px;
+    --fuente-num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--texto);
+    background:
+      radial-gradient(circle at 15% 10%, #3b1d8f55, transparent 45%),
+      radial-gradient(circle at 90% 80%, #0e8f7555, transparent 40%),
+      linear-gradient(160deg, var(--bg-1), var(--bg-2));
+    background-attachment: fixed;
+  }
+
+  /* =====================================================================
+     TEMA 2: FLEXBOX
+     ¿De qué trata? Diseño en UNA dimensión (fila o columna). Con
+     display:flex se controla la alineación (align-items), la distribución
+     (justify-content), el espacio (gap) y el salto de línea (flex-wrap).
+     Se usa en: la barra superior, los chips de filtro, cada fila del
+     historial y la leyenda de la barra de proporción.
+     ===================================================================== */
+  .topbar {
+    display: flex;                       /* Flexbox */
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--espacio);
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px var(--espacio) 0;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.3rem; letter-spacing: .5px; }
+  .logo i { width: 14px; height: 14px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 14px var(--acento); }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: var(--espacio); }  /* Flexbox */
+  .fila {
+    display: flex;                       /* Flexbox: fila del historial */
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    margin-bottom: 10px;
+    border-radius: 16px;
+    background: var(--vidrio);
+    border: 1px solid var(--vidrio-borde);
+  }
+  .fila .icono {
+    display: flex; align-items: center; justify-content: center;   /* Flexbox centrando */
+    width: 40px; height: 40px; border-radius: 12px; font-weight: 800;
+  }
+  .fila .icono.ingreso { background: #34f5a422; color: var(--neon-ingreso); }
+  .fila .icono.gasto { background: #ff5c8a22; color: var(--neon-gasto); }
+  .fila .info { flex: 1; display: flex; flex-direction: column; min-width: 0; }  /* Flexbox columna */
+  .fila .info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fila .info small { color: var(--texto-suave); }
+  .leyenda { display: flex; justify-content: space-between; font-size: .8rem; color: var(--texto-suave); margin-top: 8px; }
+
+  /* =====================================================================
+     TEMA 3: CSS GRID
+     ¿De qué trata? Diseño en DOS dimensiones (filas y columnas a la vez).
+     Con display:grid + grid-template-columns se definen columnas; repeat(),
+     fr y minmax() hacen que el diseño sea adaptable. Se usa en: la
+     estructura principal (formulario | historial), las dos mini‑tarjetas
+     de ingresos/gastos y los campos del formulario.
+     ===================================================================== */
+  .layout {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: var(--espacio);
+    display: grid;                                   /* Grid principal */
+    grid-template-columns: 360px 1fr;                /* barra lateral + contenido */
+    gap: var(--espacio);
+    align-items: start;
+  }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+
+  .stats {
+    display: grid;                                   /* Grid: 2 mini tarjetas */
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--espacio);
+    margin-bottom: var(--espacio);
+  }
+  .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }   /* Grid en el formulario */
+  .campos .completo { grid-column: 1 / -1; }
+
+  .vidrio {
+    background: var(--vidrio);
+    border: 1px solid var(--vidrio-borde);
+    border-radius: var(--radio);
+    padding: 22px;
+    backdrop-filter: blur(14px);
+  }
+  .vidrio h2 { margin: 0 0 14px; font-size: .85rem; text-transform: uppercase; letter-spacing: 2px; color: var(--texto-suave); }
+
+  .hero { margin-bottom: var(--espacio); }
+  .hero .saldo { font-family: var(--fuente-num); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 700; margin: 6px 0 16px; }
+  .barra { height: 12px; border-radius: 99px; background: var(--neon-gasto); overflow: hidden; }
+  .barra span { display: block; height: 100%; width: 50%; background: var(--neon-ingreso); transition: width .5s ease; }
+  .mini .valor { font-family: var(--fuente-num); font-size: 1.5rem; margin-top: 6px; }
+  .pos { color: var(--neon-ingreso); }
+  .neg { color: var(--neon-gasto); }
+
+  label { display: block; font-size: .75rem; margin-bottom: 5px; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 1px; }
+  input, select {
+    width: 100%; padding: 12px; font-size: 1rem; color: var(--texto);
+    background: rgba(0,0,0,.25); border: 1px solid var(--vidrio-borde); border-radius: 12px; outline: none;
+  }
+  select option { color: #111; }
+  input:focus, select:focus { border-color: var(--acento); box-shadow: 0 0 0 3px #8b7bff33; }
+  input.invalido, select.invalido { border-color: var(--neon-gasto); }
+
+  button {
+    border: none; border-radius: 12px; padding: 12px 18px; font-size: .95rem; font-weight: 600;
+    cursor: pointer; color: #fff; background: linear-gradient(135deg, var(--acento), #5b6bff);
+  }
+  button.chip { padding: 8px 16px; border-radius: 99px; background: var(--vidrio); border: 1px solid var(--vidrio-borde); color: var(--texto-suave); }
+  button.chip.activo { background: var(--acento); color: #fff; border-color: transparent; }
+  button.fantasma { background: transparent; border: 1px solid var(--vidrio-borde); color: var(--texto-suave); }
+  button.peligro { background: var(--neon-gasto); }
+  button.x { padding: 6px 10px; background: transparent; color: var(--texto-suave); }
+  button.x:hover { color: var(--neon-gasto); }
+  #btnAgregar { width: 100%; margin-top: 16px; }
+
+  /* TEMA 5 (estilos): mensajes de validación que reemplazan a alert() */
+  .error { color: var(--neon-gasto); font-size: .75rem; min-height: 1em; margin: 4px 0 0; }
+  .aviso { margin-top: 14px; padding: 12px; border-radius: 12px; font-size: .9rem; display: none; }
+  .aviso.ok { display: block; background: #34f5a41f; color: var(--neon-ingreso); }
+  .aviso.mal { display: block; background: #ff5c8a1f; color: var(--neon-gasto); }
+  .vacio { text-align: center; color: var(--texto-suave); padding: 28px 0; }
+  .confirmar { display: none; align-items: center; gap: 8px; }
+  .confirmar.visible { display: flex; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><i></i> FLUJO</div>
+  <div>
+    <button class="fantasma" id="btnLimpiar">Borrar historial</button>
+    <!-- Confirmación dentro de la página (sin confirm()) -->
+    <span class="confirmar" id="confirmarBox">
+      <span>¿Seguro?</span>
+      <button class="peligro" id="btnSi">Sí, borrar</button>
+      <button class="fantasma" id="btnNo">Cancelar</button>
+    </span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- Columna izquierda: formulario -->
+  <aside class="vidrio">
+    <h2>Nuevo movimiento</h2>
+    <div class="campos">
+      <div class="completo">
+        <label for="descripcion">Descripción</label>
+        <input id="descripcion" type="text" placeholder="Ej. Sueldo, Renta, Café">
+        <p class="error" id="errDescripcion"></p>
+      </div>
+      <div>
+        <label for="monto">Monto</label>
+        <input id="monto" type="number" step="0.01" placeholder="0.00">
+        <p class="error" id="errMonto"></p>
+      </div>
+      <div>
+        <label for="tipo">Tipo</label>
+        <select id="tipo">
+          <option value="">Elegir…</option>
+          <option value="ingreso">Ingreso</option>
+          <option value="gasto">Gasto</option>
+        </select>
+        <p class="error" id="errTipo"></p>
+      </div>
+    </div>
+    <button id="btnAgregar">+ Agregar movimiento</button>
+    <div class="aviso" id="aviso"></div>
+  </aside>
+
+  <!-- Columna derecha: resumen + historial -->
+  <section>
+    <div class="vidrio hero">
+      <h2>Saldo disponible</h2>
+      <div class="saldo" id="saldo">$0.00</div>
+      <div class="barra"><span id="barraIngresos"></span></div>
+      <div class="leyenda"><span>● Ingresos</span><span id="porcentaje">0%</span><span>Gastos ●</span></div>
+    </div>
+
+    <div class="stats">
+      <div class="vidrio mini"><h2>Ingresos</h2><div class="valor pos" id="totalIngresos">$0.00</div></div>
+      <div class="vidrio mini"><h2>Gastos</h2><div class="valor neg" id="totalGastos">$0.00</div></div>
+    </div>
+
+    <div class="vidrio">
+      <h2>Historial</h2>
+      <div class="chips" id="filtros">
+        <button class="chip activo" data-filtro="todos">Todos</button>
+        <button class="chip" data-filtro="ingreso">Ingresos</button>
+        <button class="chip" data-filtro="gasto">Gastos</button>
+      </div>
+      <div id="lista"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  /* =====================================================================
+     TEMA 6: localStorage CON JSON
+     ¿De qué trata? localStorage guarda datos en el navegador y NO se borran
+     al cerrar la página. Solo guarda TEXTO, por eso:
+       - JSON.stringify(arreglo) → lo convierte a texto (para guardar)
+       - JSON.parse(texto)       → lo convierte a arreglo (para leer)
+     try/catch protege si el dato está dañado o el navegador lo bloquea.
+     ===================================================================== */
+  const CLAVE = "flujo_movimientos";
+
+  function cargarMovimientos() {
+    try {
+      const guardado = localStorage.getItem(CLAVE);
+      return guardado ? JSON.parse(guardado) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function guardarMovimientos() {
+    try {
+      localStorage.setItem(CLAVE, JSON.stringify(movimientos));
+    } catch (e) {
+      mostrarAviso("No se pudo guardar en este navegador.", false);
+    }
+  }
+
+  let movimientos = cargarMovimientos();   // recupera el historial al abrir la página
+  let filtroActual = "todos";
+
+  const $ = (id) => document.getElementById(id);
+  const dinero = (n) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+
+  /* =====================================================================
+     TEMA 5: VALIDACIÓN SIN alert()
+     ¿De qué trata? En vez de ventanas emergentes que bloquean la página,
+     se revisa cada campo con if y el mensaje se escribe en un
+     <p class="error"> dentro de la propia página; además el campo se marca
+     con la clase "invalido" (borde rosa). Devuelve true/false para decidir
+     si se guarda el movimiento.
+     ===================================================================== */
+  function validar() {
+    let valido = true;
+    const desc = $("descripcion").value.trim();
+    const monto = parseFloat($("monto").value);
+    const tipo = $("tipo").value;
+
+    ["descripcion", "monto", "tipo"].forEach((id) => $(id).classList.remove("invalido"));
+    ["errDescripcion", "errMonto", "errTipo"].forEach((id) => ($(id).textContent = ""));
+
+    if (desc.length < 3) {
+      $("errDescripcion").textContent = "Mínimo 3 caracteres.";
+      $("descripcion").classList.add("invalido");
+      valido = false;
+    }
+    if (isNaN(monto) || monto <= 0) {
+      $("errMonto").textContent = "Debe ser mayor a 0.";
+      $("monto").classList.add("invalido");
+      valido = false;
+    }
+    if (tipo === "") {
+      $("errTipo").textContent = "Elige un tipo.";
+      $("tipo").classList.add("invalido");
+      valido = false;
+    }
+    return valido;
+  }
+
+  function mostrarAviso(texto, ok) {
+    const aviso = $("aviso");
+    aviso.textContent = texto;
+    aviso.className = "aviso " + (ok ? "ok" : "mal");
+    setTimeout(() => (aviso.className = "aviso"), 2500);
+  }
+
+  function escapar(t) {
+    return t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  /* =====================================================================
+     TEMA 4: .map() / .filter() / .reduce()
+     ¿De qué trata? Métodos de arreglos que NO modifican el original:
+       - .filter(fn) → arreglo NUEVO solo con los elementos que cumplen la
+                       condición (ej. solo gastos).
+       - .map(fn)    → transforma CADA elemento y devuelve un arreglo nuevo
+                       (ej. cada movimiento → un bloque HTML).
+       - .reduce(fn, inicial) → "reduce" el arreglo a UN solo valor
+                       (ej. la suma de todos los montos).
+     ===================================================================== */
+  function render() {
+    // .filter(): decide qué movimientos se ven según el chip activo
+    const visibles = movimientos.filter((m) => filtroActual === "todos" || m.tipo === filtroActual);
+
+    // .filter() + .reduce(): suma de ingresos y de gastos
+    const totalIngresos = movimientos.filter((m) => m.tipo === "ingreso").reduce((acum, m) => acum + m.monto, 0);
+    const totalGastos = movimientos.filter((m) => m.tipo === "gasto").reduce((acum, m) => acum + m.monto, 0);
+    const saldo = totalIngresos - totalGastos;
+
+    $("totalIngresos").textContent = dinero(totalIngresos);
+    $("totalGastos").textContent = dinero(totalGastos);
+    $("saldo").textContent = dinero(saldo);
+    $("saldo").className = "saldo " + (saldo >= 0 ? "pos" : "neg");
+
+    // Barra de proporción ingresos vs gastos
+    const total = totalIngresos + totalGastos;
+    const pct = total === 0 ? 50 : Math.round((totalIngresos / total) * 100);
+    $("barraIngresos").style.width = pct + "%";
+    $("porcentaje").textContent = total === 0 ? "—" : pct + "% ingresos";
+
+    // .map(): convierte cada movimiento en HTML
+    $("lista").innerHTML = visibles.length
+      ? visibles
+          .map(
+            (m) => `
+          <div class="fila">
+            <div class="icono ${m.tipo}">${m.tipo === "gasto" ? "−" : "+"}</div>
+            <div class="info">
+              <strong>${escapar(m.descripcion)}</strong>
+              <small>${m.fecha}</small>
+            </div>
+            <span class="${m.tipo === "gasto" ? "neg" : "pos"}" style="font-family:var(--fuente-num)">
+              ${m.tipo === "gasto" ? "-" : "+"}${dinero(m.monto)}
+            </span>
+            <button class="x" data-id="${m.id}" title="Eliminar">✕</button>
+          </div>`
+          )
+          .join("")
+      : '<p class="vacio">Aún no hay movimientos aquí.</p>';
+  }
+
+  // ---------- Eventos ----------
+  $("btnAgregar").addEventListener("click", () => {
+    if (!validar()) return;
+    movimientos.push({
+      id: Date.now(),
+      descripcion: $("descripcion").value.trim(),
+      monto: parseFloat($("monto").value),
+      tipo: $("tipo").value,
+      fecha: new Date().toLocaleString("es-MX"),
+    });
+    guardarMovimientos();            // → localStorage (TEMA 6)
+    render();
+    $("descripcion").value = "";
+    $("monto").value = "";
+    $("tipo").value = "";
+    mostrarAviso("Movimiento agregado ✔", true);
+  });
+
+  $("filtros").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    filtroActual = btn.dataset.filtro;
+    [...$("filtros").children].map((b) => b.classList.toggle("activo", b === btn));
+    render();
+  });
+
+  // Eliminar: .filter() conserva todos menos el seleccionado
+  $("lista").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-id]");
+    if (!btn) return;
+    movimientos = movimientos.filter((m) => m.id !== Number(btn.dataset.id));
+    guardarMovimientos();
+    render();
+  });
+
+  $("btnLimpiar").addEventListener("click", () => {
+    $("btnLimpiar").style.display = "none";
+    $("confirmarBox").classList.add("visible");
+  });
+  $("btnNo").addEventListener("click", () => {
+    $("confirmarBox").classList.remove("visible");
+    $("btnLimpiar").style.display = "";
+  });
+  $("btnSi").addEventListener("click", () => {
+    movimientos = [];
+    localStorage.removeItem(CLAVE);
+    render();
+    $("confirmarBox").classList.remove("visible");
+    $("btnLimpiar").style.display = "";
+    mostrarAviso("Historial borrado.", true);
+  });
+
+  render(); // primer pintado al cargar
+</script>
+</body>
+</html>
